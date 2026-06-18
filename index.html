@@ -24,12 +24,26 @@
   .wrap{max-width:780px; margin:0 auto; padding:0 16px}
   header h1{margin:0 0 4px; font-size:1.5rem; font-weight:700}
   header p{margin:0; opacity:.9; font-size:.95rem}
-  .searchbar{margin-top:18px; position:relative}
+  .searchbar{margin-top:18px; display:flex; gap:10px}
   #q{
-    width:100%; padding:15px 16px; font-size:1.05rem; border:none; border-radius:12px;
+    flex:1 1 auto; min-width:0; padding:15px 16px; font-size:1.05rem; border:none; border-radius:12px;
     box-shadow:0 4px 14px rgba(0,0,0,.12); outline:none;
   }
   #q:focus{box-shadow:0 0 0 3px rgba(255,255,255,.5),0 4px 14px rgba(0,0,0,.12)}
+  #go{
+    flex:0 0 auto; padding:0 22px; font-size:1.02rem; font-weight:700; color:var(--brand-dark);
+    background:#fff; border:none; border-radius:12px; cursor:pointer;
+    box-shadow:0 4px 14px rgba(0,0,0,.12); transition:background .15s,transform .05s;
+  }
+  #go:hover{background:#eef4f8}
+  #go:active{transform:translateY(1px)}
+  #go:focus-visible{outline:3px solid rgba(255,255,255,.6)}
+  .hint{margin-top:10px; font-size:.82rem; color:#fff; opacity:.85}
+  .hint kbd{
+    background:rgba(255,255,255,.22); border:1px solid rgba(255,255,255,.35); border-radius:5px;
+    padding:1px 6px; font-family:inherit; font-size:.8rem;
+  }
+  @media (max-width:420px){ .searchbar{flex-wrap:wrap} #go{flex:1 1 100%; padding:12px} }
   .examples{margin-top:14px; display:flex; flex-wrap:wrap; gap:8px}
   .chip{
     background:rgba(255,255,255,.18); color:#fff; border:1px solid rgba(255,255,255,.35);
@@ -80,9 +94,11 @@
   <div class="wrap">
     <h1>West Queen Anne — Rules Lookup</h1>
     <p>Describe your situation in plain language to find the relevant rule, the section reference, and whether it's allowed.</p>
-    <div class="searchbar">
-      <input id="q" type="search" autocomplete="off" placeholder="e.g. Can I grill on my patio?" aria-label="Search the rules">
-    </div>
+    <form class="searchbar" id="searchform" role="search">
+      <input id="q" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Can I grill on my patio?" aria-label="Search the rules">
+      <button type="submit" id="go">Search</button>
+    </form>
+    <div class="hint" id="hint">Type your question, then press <kbd>Enter</kbd> or tap <strong>Search</strong>.</div>
     <div class="examples" id="examples"></div>
   </div>
 </header>
@@ -273,10 +289,18 @@
   });
 
   // ---- Wire up ----
-  var timer;
-  function run(){ render(qEl.value.trim()); }
-  qEl.addEventListener('input', function(){ clearTimeout(timer); timer=setTimeout(run,120); });
-  qEl.addEventListener('search', run);
+  // Search runs only on an explicit submit (Enter key or the Search button),
+  // not while typing. This is clearer for residents and avoids the browser's
+  // search-history autocomplete swapping out the typed query.
+  var hintEl = document.getElementById('hint');
+  function run(){
+    if(hintEl) hintEl.style.display = 'none';
+    render(qEl.value.trim());
+  }
+  document.getElementById('searchform').addEventListener('submit', function(e){
+    e.preventDefault();
+    run();
+  });
 
   // Disclaimer + footer
   var meta = DATA.meta||{};
@@ -286,10 +310,9 @@
     'Sources: '+ (DATA.meta.sources||[]).map(function(s){return s.name;}).join('  •  ') +
     (meta.lastUpdated? '   |   Data updated '+meta.lastUpdated : '');
 
-  // Deep-link support: index.html?q=...
+  // Deep-link support: index.html?q=...  (only auto-searches when a query is provided)
   var params = new URLSearchParams(location.search);
-  if(params.get('q')){ qEl.value = params.get('q'); }
-  run();
+  if(params.get('q')){ qEl.value = params.get('q'); run(); }
   qEl.focus();
 })();
 </script>
