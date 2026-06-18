@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WQA Rules Lookup</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#1f2933; --muted:#647382;
+    --line:#e1e7ec; --brand:#2c5f7c; --brand-dark:#1f4658;
+    --ok:#1b7f4b; --ok-bg:#e7f6ed; --no:#b3261e; --no-bg:#fbe9e7;
+    --cond:#9a6700; --cond-bg:#fdf3df; --info:#3a5673; --info-bg:#eaf0f6;
+    --hit:#fff3bf;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.5; -webkit-text-size-adjust:100%;
+  }
+  header{
+    background:linear-gradient(135deg,var(--brand),var(--brand-dark));
+    color:#fff; padding:28px 20px 24px;
+  }
+  .wrap{max-width:780px; margin:0 auto; padding:0 16px}
+  header h1{margin:0 0 4px; font-size:1.5rem; font-weight:700}
+  header p{margin:0; opacity:.9; font-size:.95rem}
+  .searchbar{margin-top:18px; position:relative}
+  #q{
+    width:100%; padding:15px 16px; font-size:1.05rem; border:none; border-radius:12px;
+    box-shadow:0 4px 14px rgba(0,0,0,.12); outline:none;
+  }
+  #q:focus{box-shadow:0 0 0 3px rgba(255,255,255,.5),0 4px 14px rgba(0,0,0,.12)}
+  .examples{margin-top:14px; display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    background:rgba(255,255,255,.18); color:#fff; border:1px solid rgba(255,255,255,.35);
+    padding:6px 11px; border-radius:999px; font-size:.82rem; cursor:pointer; transition:background .15s;
+  }
+  .chip:hover{background:rgba(255,255,255,.32)}
+  main{max-width:780px; margin:0 auto; padding:20px 16px 60px}
+  .status{color:var(--muted); font-size:.9rem; margin:6px 2px 16px}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:16px 18px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.04);
+  }
+  .card-top{display:flex; align-items:flex-start; gap:10px; flex-wrap:wrap; justify-content:space-between}
+  .card h3{margin:0; font-size:1.08rem; flex:1 1 60%}
+  .badge{
+    display:inline-block; font-size:.72rem; font-weight:700; letter-spacing:.03em;
+    text-transform:uppercase; padding:4px 10px; border-radius:999px; white-space:nowrap;
+  }
+  .b-allowed{background:var(--ok-bg); color:var(--ok)}
+  .b-not_allowed{background:var(--no-bg); color:var(--no)}
+  .b-conditional{background:var(--cond-bg); color:var(--cond)}
+  .b-info{background:var(--info-bg); color:var(--info)}
+  .section{font-size:.8rem; color:var(--brand); font-weight:600; margin:8px 0 2px}
+  .summary{margin:8px 0 0; color:var(--ink)}
+  .conditions{margin:12px 0 0; padding:12px 14px; background:#fafbfc; border:1px solid var(--line); border-radius:9px}
+  .conditions strong{font-size:.82rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted)}
+  .conditions ul{margin:8px 0 0; padding-left:20px}
+  .conditions li{margin:3px 0}
+  details{margin-top:12px}
+  details summary{cursor:pointer; color:var(--brand); font-size:.88rem; font-weight:600; user-select:none}
+  details summary:hover{text-decoration:underline}
+  .fulltext{margin-top:10px; font-size:.92rem; color:#3a4550; border-left:3px solid var(--line); padding-left:12px}
+  .src{margin-top:10px; font-size:.78rem; color:var(--muted)}
+  mark{background:var(--hit); padding:0 1px; border-radius:2px}
+  .empty{text-align:center; color:var(--muted); padding:40px 10px}
+  .empty .big{font-size:2.4rem; margin-bottom:8px}
+  .disclaimer{
+    margin-top:26px; font-size:.8rem; color:var(--muted); background:#fff;
+    border:1px solid var(--line); border-radius:10px; padding:14px 16px;
+  }
+  .disclaimer strong{color:var(--ink)}
+  footer{text-align:center; color:var(--muted); font-size:.78rem; padding:0 16px 40px}
+  @media (max-width:480px){ header h1{font-size:1.3rem} .card h3{flex-basis:100%} }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>West Queen Anne — Rules Lookup</h1>
+    <p>Describe your situation in plain language to find the relevant rule, the section reference, and whether it's allowed.</p>
+    <div class="searchbar">
+      <input id="q" type="search" autocomplete="off" placeholder="e.g. Can I grill on my patio?" aria-label="Search the rules">
+    </div>
+    <div class="examples" id="examples"></div>
+  </div>
+</header>
+<main>
+  <div class="status" id="status"></div>
+  <div id="results"></div>
+  <div class="disclaimer" id="disclaimer"></div>
+</main>
+<footer id="footer"></footer>
+
+<script src="rules.js"></script>
+<script>
+(function(){
+  "use strict";
+  var DATA = window.WQA_RULES;
+  var results = document.getElementById('results');
+  var statusEl = document.getElementById('status');
+  var qEl = document.getElementById('q');
+
+  if(!DATA || !DATA.rules){
+    results.innerHTML = '<div class="empty"><div class="big">⚠️</div>Could not load the rules data file (rules.js). Make sure it sits next to this page.</div>';
+    return;
+  }
+
+  var SOURCES = {};
+  (DATA.sources||DATA.meta&&DATA.meta.sources||[]).forEach(function(s){ SOURCES[s.id]=s.name; });
+  (DATA.meta&&DATA.meta.sources||[]).forEach(function(s){ SOURCES[s.id]=s.name; });
+
+  // ---- Synonym map: term -> set of all terms in its group (for query expansion) ----
+  var SYN = {};
+  (DATA.synonyms||[]).forEach(function(group){
+    group.forEach(function(term){
+      var t = norm(term);
+      if(!SYN[t]) SYN[t] = {};
+      group.forEach(function(other){ SYN[t][norm(other)] = 1; });
+    });
+  });
+
+  var STOP = {"the":1,"a":1,"an":1,"is":1,"are":1,"i":1,"my":1,"can":1,"do":1,"to":1,"of":1,"in":1,"on":1,
+    "and":1,"or":1,"if":1,"have":1,"has":1,"with":1,"for":1,"it":1,"this":1,"that":1,"what":1,"whats":1,
+    "am":1,"be":1,"how":1,"when":1,"where":1,"about":1,"there":1,"someone":1,"so":1,"me":1,"you":1,
+    "their":1,"his":1,"her":1,"our":1,"we":1,"they":1,"them":1,"from":1,"by":1,"at":1,"as":1,"but":1,
+    "allowed":1,"rule":1,"rules":1,"any":1};
+
+  function norm(s){ return (s||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
+  function tokens(s){
+    return norm(s).split(" ").map(function(w){
+      // light stemming: drop trailing s for plurals (length>3)
+      return w;
+    }).filter(function(w){ return w && !STOP[w]; });
+  }
+  function stem(w){ return (w.length>4 && /s$/.test(w) && !/ss$/.test(w)) ? w.slice(0,-1) : w; }
+
+  // Pre-tokenize each rule into a weighted searchable field set
+  DATA.rules.forEach(function(r){
+    var hay = [r.title, r.summary, r.text, (r.tags||[]).join(" "), r.category, r.section].join(" ");
+    r._tokens = {};
+    tokens(hay).forEach(function(w){ r._tokens[stem(w)] = 1; });
+    r._tagset = {};
+    (r.tags||[]).forEach(function(t){ tokens(t).forEach(function(w){ r._tagset[stem(w)]=1; }); });
+    tokens(r.title).forEach(function(w){ r._tagset[stem(w)] = r._tagset[stem(w)]||1; });
+    r._titleset = {};
+    tokens(r.title).forEach(function(w){ r._titleset[stem(w)]=1; });
+  });
+
+  function expand(qtokens){
+    // returns array of {term, weight} including synonyms (synonyms weighted slightly lower)
+    var terms = {};
+    qtokens.forEach(function(w){
+      var s = stem(w);
+      terms[s] = Math.max(terms[s]||0, 1.0);
+      var grp = SYN[w] || SYN[s];
+      if(grp){
+        Object.keys(grp).forEach(function(syn){
+          tokens(syn).forEach(function(sw){
+            var ss = stem(sw);
+            terms[ss] = Math.max(terms[ss]||0, 0.85);
+          });
+        });
+      }
+    });
+    return terms;
+  }
+
+  function search(query){
+    var qt = tokens(query);
+    if(qt.length===0) return [];
+    var terms = expand(qt);
+    var scored = [];
+    DATA.rules.forEach(function(r){
+      var score = 0, matched = {};
+      Object.keys(terms).forEach(function(t){
+        var w = terms[t];
+        if(r._tagset[t]){ score += 5*w; matched[t]=1; }
+        if(r._titleset[t]){ score += 3*w; matched[t]=1; }
+        if(r._tokens[t]){ score += 1.5*w; matched[t]=1; }
+      });
+      var matchCount = Object.keys(matched).length;
+      if(matchCount===0) return;
+      // reward covering more of the distinct query terms
+      var coverage = matchCount / Math.max(1, qt.length);
+      score *= (0.6 + 0.4*coverage);
+      scored.push({rule:r, score:score, matched:matched});
+    });
+    scored.sort(function(a,b){ return b.score - a.score; });
+    // Drop weak tail matches: keep results within a band of the top score, cap the list.
+    if(scored.length){
+      var top = scored[0].score;
+      scored = scored.filter(function(s){ return s.score >= top*0.28; });
+    }
+    return scored.slice(0, 8);
+  }
+
+  // ---- Highlighting ----
+  function esc(s){ return (s||"").replace(/[&<>"]/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  function highlight(text, matched){
+    var safe = esc(text);
+    var words = Object.keys(matched).filter(function(w){return w.length>2;});
+    if(words.length===0) return safe;
+    // build a regex that also catches plural forms
+    var pat = words.map(function(w){ return w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[a-z]*'; }).join("|");
+    try{
+      var re = new RegExp('\\b('+pat+')', 'gi');
+      return safe.replace(re, '<mark>$1</mark>');
+    }catch(e){ return safe; }
+  }
+
+  function badgeLabel(v){
+    return ({allowed:'Allowed', not_allowed:'Not allowed', conditional:'Conditional', info:'Good to know'})[v] || 'Info';
+  }
+
+  function render(query){
+    var hits = query ? search(query) : [];
+    if(!query){
+      results.innerHTML = '';
+      statusEl.textContent = '';
+      return;
+    }
+    if(hits.length===0){
+      statusEl.textContent = '';
+      results.innerHTML = '<div class="empty"><div class="big">🔍</div>'+
+        "No rule in the House Rules or Declaration clearly covers <strong>"+esc(query)+"</strong>.<br>"+
+        "Try different words, or contact the Board / property manager (Kappes Miller) for an official answer.</div>";
+      return;
+    }
+    statusEl.textContent = hits.length+' relevant rule'+(hits.length>1?'s':'')+', most relevant first.';
+    results.innerHTML = hits.map(function(h){
+      var r = h.rule, m = h.matched;
+      var conds = (r.conditions&&r.conditions.length)
+        ? '<div class="conditions"><strong>Conditions</strong><ul>'+
+            r.conditions.map(function(c){return '<li>'+highlight(c,m)+'</li>';}).join('')+'</ul></div>'
+        : '';
+      var srcName = SOURCES[r.source] || r.source;
+      return ''+
+      '<div class="card">'+
+        '<div class="card-top">'+
+          '<h3>'+highlight(r.title,m)+'</h3>'+
+          '<span class="badge b-'+r.verdict+'">'+badgeLabel(r.verdict)+'</span>'+
+        '</div>'+
+        '<div class="section">'+esc(r.section)+'</div>'+
+        '<p class="summary">'+highlight(r.summary,m)+'</p>'+
+        conds+
+        '<details><summary>Show exact rule text</summary>'+
+          '<div class="fulltext">'+highlight(r.text,m)+'</div>'+
+          '<div class="src">Source: '+esc(srcName)+'</div>'+
+        '</details>'+
+      '</div>';
+    }).join('');
+  }
+
+  // ---- Examples ----
+  var EXAMPLES = [
+    "Can I use a grill on my patio?",
+    "Neighbor's window AC is too noisy",
+    "Someone smokes on their patio constantly",
+    "Fines for breaking rules during a move-in",
+    "Can I rent out my unit?",
+    "Are dogs allowed?"
+  ];
+  var exWrap = document.getElementById('examples');
+  EXAMPLES.forEach(function(ex){
+    var c = document.createElement('span');
+    c.className='chip'; c.textContent=ex;
+    c.onclick=function(){ qEl.value=ex; run(); qEl.focus(); };
+    exWrap.appendChild(c);
+  });
+
+  // ---- Wire up ----
+  var timer;
+  function run(){ render(qEl.value.trim()); }
+  qEl.addEventListener('input', function(){ clearTimeout(timer); timer=setTimeout(run,120); });
+  qEl.addEventListener('search', run);
+
+  // Disclaimer + footer
+  var meta = DATA.meta||{};
+  document.getElementById('disclaimer').innerHTML =
+    '<strong>Please note:</strong> '+esc(meta.disclaimer||'');
+  document.getElementById('footer').textContent =
+    'Sources: '+ (DATA.meta.sources||[]).map(function(s){return s.name;}).join('  •  ') +
+    (meta.lastUpdated? '   |   Data updated '+meta.lastUpdated : '');
+
+  // Deep-link support: index.html?q=...
+  var params = new URLSearchParams(location.search);
+  if(params.get('q')){ qEl.value = params.get('q'); }
+  run();
+  qEl.focus();
+})();
+</script>
+</body>
+</html>
